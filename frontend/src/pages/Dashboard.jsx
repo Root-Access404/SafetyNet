@@ -4,6 +4,8 @@ import { useAuth } from "../context/useAuth";
 import api from "../services/api";
 import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
+import Card from "../components/ui/Card";
+import Spinner from "../components/ui/Spinner";
 import "./Dashboard.css";
 
 function Dashboard() {
@@ -200,30 +202,32 @@ function Dashboard() {
         <h2>Overview</h2>
 
         <div className="overview">
-          <article className="stat-card">
-            <h3>Total Events</h3>
-            <p>{events.length}</p>
-          </article>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <Card className="text-center">
+              <h3 className="text-sm text-gray-500">Total Events</h3>
+              <p className="text-xl font-bold">{events.length}</p>
+            </Card>
 
-          <article className="stat-card">
-            <h3>Successful Events</h3>
-            <p>{events.filter((event) => event.status === "SUCCESS").length}</p>
-          </article>
+            <Card className="text-center">
+              <h3 className="text-sm text-gray-500">Successful</h3>
+              <p className="text-xl font-bold text-green-600">{events.filter((event) => event.status === "SUCCESS").length}</p>
+            </Card>
 
-          <article className="stat-card">
-            <h3>Pending Events</h3>
-            <p>{events.filter((event) => event.status === "PENDING").length}</p>
-          </article>
+            <Card className="text-center">
+              <h3 className="text-sm text-gray-500">Pending</h3>
+              <p className="text-xl font-bold text-yellow-500">{events.filter((event) => event.status === "PENDING").length}</p>
+            </Card>
 
-          <article className="stat-card">
-            <h3>Failed Events</h3>
-            <p>{events.filter((event) => event.status === "FAILED").length}</p>
-          </article>
+            <Card className="text-center">
+              <h3 className="text-sm text-gray-500">Failed</h3>
+              <p className="text-xl font-bold text-red-600">{events.filter((event) => event.status === "FAILED").length}</p>
+            </Card>
 
-          <article className="stat-card">
-            <h3>DLQ Events</h3>
-            <p>{events.filter((event) => event.status === "DLQ").length}</p>
-          </article>
+            <Card className="text-center">
+              <h3 className="text-sm text-gray-500">DLQ</h3>
+              <p className="text-xl font-bold text-red-800">{events.filter((event) => event.status === "DLQ").length}</p>
+            </Card>
+          </div>
         </div>
       </section>
 
