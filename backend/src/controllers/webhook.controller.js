@@ -1,8 +1,27 @@
 import Webhook from "../models/webhook.model.js";
+import mongoose from "mongoose";
 
 const createWebhook = async (req, res) => {
   try {
     const { name, url, method, secret } = req.body;
+
+    // Validate input
+    if (!name || !url) {
+      return res.status(400).json({
+        success: false,
+        message: "Name and URL are required",
+      });
+    }
+
+    // Validate URL
+    try {
+      new URL(url);
+    } catch (err) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid URL format",
+      });
+    }
 
     const webhook = await Webhook.create({
       name,
@@ -11,7 +30,6 @@ const createWebhook = async (req, res) => {
       secret,
       owner: req.user.id,
     });
-    console.log("Webhook Created");
 
     return res.status(201).json({
       success: true,
@@ -73,6 +91,18 @@ const getWebhookById = async (req, res) => {
 
 const updateWebhook = async (req, res) => {
   try {
+    // Validate URL if provided
+    if (req.body.url) {
+      try {
+        new URL(req.body.url);
+      } catch (err) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid URL format",
+        });
+      }
+    }
+
     const webhook = await Webhook.findOneAndUpdate(
       {
         _id: req.params.id,
