@@ -1,0 +1,10 @@
+User-agent: *
+# Disallow authenticated/dashboard pages from being crawled
+Disallow: /dashboard
+Disallow: /webhooks
+
+# Allow the rest
+Allow: /
+
+# Sitemap (update with your production domain)
+Sitemap: /sitemap.xml
