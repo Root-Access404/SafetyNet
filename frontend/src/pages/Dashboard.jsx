@@ -6,6 +6,7 @@ import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
 import Card from "../components/ui/Card";
 import Spinner from "../components/ui/Spinner";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 import "./Dashboard.css";
 
 function Dashboard() {
@@ -23,6 +24,9 @@ function Dashboard() {
 
   const [deletingId, setDeletingId] = useState(null);
   const [retryingId, setRetryingId] = useState(null);
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -63,13 +67,13 @@ function Dashboard() {
   }, []);
 
   const handleDeleteWebhook = async (webhookId) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this webhook?"
-    );
+    setConfirmTarget(webhookId);
+    setConfirmOpen(true);
+  };
 
-    if (!confirmed) {
-      return;
-    }
+  const confirmDelete = async () => {
+    const webhookId = confirmTarget;
+    setConfirmOpen(false);
 
     try {
       setDeletingId(webhookId);
@@ -78,20 +82,21 @@ function Dashboard() {
       await api.delete(`/webhooks/${webhookId}`);
 
       setWebhooks((previousWebhooks) =>
-        previousWebhooks.filter(
-          (webhook) => webhook._id !== webhookId
-        )
+        previousWebhooks.filter((webhook) => webhook._id !== webhookId)
       );
     } catch (error) {
-      console.error("DELETE WEBHOOK ERROR:", error);
-
       setWebhookError(
-        error.response?.data?.message ||
-          "Failed to delete webhook"
+        error.response?.data?.message || "Failed to delete webhook"
       );
     } finally {
       setDeletingId(null);
+      setConfirmTarget(null);
     }
+  };
+
+  const cancelDelete = () => {
+    setConfirmOpen(false);
+    setConfirmTarget(null);
   };
 
   const handleRetry = async (eventId) => {
@@ -294,6 +299,14 @@ function Dashboard() {
             </article>
           ))}
       </section>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Delete webhook"
+        description="Are you sure you want to delete this webhook? This action cannot be undone."
+        onConfirm={confirmDelete}
+        onCancel={cancelDelete}
+      />
     </main>
   );
 }
