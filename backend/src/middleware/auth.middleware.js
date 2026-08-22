@@ -3,7 +3,6 @@ import Webhook from "../models/webhook.model.js";
 
 const authMiddleware = async (req, res, next) => {
 
-  console.log("Auth Middleware Invoked");
 
   try {
 

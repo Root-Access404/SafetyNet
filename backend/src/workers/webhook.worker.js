@@ -14,130 +14,183 @@ const DLQ_QUEUE = "webhook_events_dlq";
 const MAX_ATTEMPTS = parseInt(process.env.MAX_ATTEMPTS, 10) || 3;
 
 const startWorker = async () => {
-  try {
-    // Connect MongoDB
-    await mongoose.connect(MONGO_URI);
+  const rabbitUrl = process.env.RABBITMQ_URL || "amqp://localhost";
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-    console.log("Worker Connected to MongoDB");
+  let attempt = 0;
+  const maxAttempts = 5;
 
-    // Connect RabbitMQ
-    const rabbitUrl = process.env.RABBITMQ_URL || "amqp://localhost";
-    const connection = await amqp.connect(rabbitUrl);
+  while (true) {
+    try {
+      // Connect MongoDB
+      await mongoose.connect(MONGO_URI);
 
-    const channel = await connection.createChannel();
+      console.info("Worker connected to MongoDB");
 
-    // Main queue
-    await channel.assertQueue(QUEUE_NAME, {
-      durable: true,
-    });
-
-    // Dead Letter Queue
-    await channel.assertQueue(DLQ_QUEUE, {
-      durable: true,
-    });
-
-    console.log("Worker Listening...");
-
-    channel.consume(
-      QUEUE_NAME,
-      async (message) => {
-        if (!message) {
-          return;
+      // Connect RabbitMQ via shared service if available
+      const connectionInfo = await (async () => {
+        // try to use direct connect with retries
+        while (attempt < maxAttempts) {
+          try {
+            attempt += 1;
+            const conn = await amqp.connect(rabbitUrl);
+            return conn;
+          } catch (err) {
+            console.error(`RabbitMQ connect attempt ${attempt} failed`);
+            const backoff = Math.min(1000 * 2 ** attempt, 30000);
+            await wait(backoff);
+          }
         }
+        throw new Error("Unable to connect to RabbitMQ");
+      })();
 
-        let event = null;
+      const channel = await connectionInfo.createChannel();
 
-        try {
-          // -----------------------------
-          // Read message
-          // -----------------------------
+      // Main queue
+      await channel.assertQueue(QUEUE_NAME, {
+        durable: true,
+      });
 
-          const data = JSON.parse(
-            message.content.toString()
-          );
+      // Dead Letter Queue
+      await channel.assertQueue(DLQ_QUEUE, {
+        durable: true,
+      });
 
-          const { eventId, webhookId } = data;
+      console.info("Worker listening for messages...");
 
-          console.log(
-            `Processing event ${eventId}`
-          );
+      channel.consume(
+        QUEUE_NAME,
+        async (message) => {
+          if (!message) return;
 
-          // -----------------------------
-          // Find event
-          // -----------------------------
+          let event = null;
 
-          event = await Event.findById(eventId);
+          try {
+            const data = JSON.parse(message.content.toString());
+            const { eventId, webhookId } = data;
 
-          if (!event) {
-            console.error(
-              `Event ${eventId} not found`
-            );
+            // Find event
+            event = await Event.findById(eventId);
 
-            channel.ack(message);
-            return;
-          }
+            if (!event) {
+              console.error(`Event ${eventId} not found`);
+              channel.ack(message);
+              return;
+            }
 
-          // -----------------------------
-          // Find webhook
-          // -----------------------------
+            const webhook = await Webhook.findById(webhookId);
 
-          const webhook =
-            await Webhook.findById(webhookId);
+            if (!webhook) {
+              console.error(`Webhook ${webhookId} not found`);
+              event.status = "FAILED";
+              event.lastError = "Webhook not found";
+              await event.save();
+              channel.ack(message);
+              return;
+            }
 
-          if (!webhook) {
-            console.error(
-              `Webhook ${webhookId} not found`
-            );
+            if (!webhook.isActive) {
+              event.status = "FAILED";
+              event.lastError = "Webhook is inactive";
+              await event.save();
+              channel.ack(message);
+              return;
+            }
 
-            event.status = "FAILED";
-            event.lastError = "Webhook not found";
+            // Increment attempt
+            event.attempts += 1;
+            await event.save();
 
+            // Send HTTP request
+            const response = await axios({
+              method: webhook.method,
+              url: webhook.url,
+              data: event.payload,
+              timeout: 5000,
+            });
+
+            // SUCCESS
+            event.status = "SUCCESS";
+            event.lastError = "";
             await event.save();
 
             channel.ack(message);
-            return;
-          }
+          } catch (error) {
+            console.error("Delivery failed:", error && error.message);
 
-          // -----------------------------
-          // Check webhook active
-          // -----------------------------
+            if (!event) {
+              channel.ack(message);
+              return;
+            }
 
-          if (!webhook.isActive) {
             event.status = "FAILED";
-            event.lastError = "Webhook is inactive";
-
+            event.lastError = error.message || String(error);
             await event.save();
 
-            console.log(
-              `Webhook ${webhook._id} is inactive`
+            // Retry
+            if (event.attempts < MAX_ATTEMPTS) {
+              channel.sendToQueue(
+                QUEUE_NAME,
+                Buffer.from(
+                  JSON.stringify({
+                    eventId: event._id.toString(),
+                    webhookId: event.webhook.toString(),
+                  })
+                ),
+                { persistent: true }
+              );
+
+              channel.ack(message);
+              return;
+            }
+
+            // Move to DLQ
+            event.status = "DLQ";
+            await event.save();
+
+            channel.sendToQueue(
+              DLQ_QUEUE,
+              Buffer.from(
+                JSON.stringify({
+                  eventId: event._id.toString(),
+                  webhookId: event.webhook.toString(),
+                })
+              ),
+              { persistent: true }
             );
 
             channel.ack(message);
-            return;
           }
+        },
+        { noAck: false }
+      );
 
-          // -----------------------------
-          // Increment attempt
-          // -----------------------------
+      // Keep process alive while channel active
+      break;
+    } catch (err) {
+      console.error("Worker start error:", err && err.message);
+      // wait and retry
+      await wait(5000);
+    }
+  }
 
-          event.attempts += 1;
+  // graceful shutdown
+  const shutdown = async (signal) => {
+    console.info(`Worker received ${signal}, shutting down`);
+    try {
+      await mongoose.disconnect();
+      process.exit(0);
+    } catch (e) {
+      console.error("Worker shutdown error:", e && e.message);
+      process.exit(1);
+    }
+  };
 
-          await event.save();
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+};
 
-          console.log(
-            `Attempt ${event.attempts} for event ${event._id}`
-          );
-
-          // -----------------------------
-          // Send HTTP request
-          // -----------------------------
-
-          const response = await axios({
-            method: webhook.method,
-            url: webhook.url,
-            data: event.payload,
-            timeout: 5000,
-          });
+startWorker();
 
           // -----------------------------
           // SUCCESS
