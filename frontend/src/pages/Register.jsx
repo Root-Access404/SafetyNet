@@ -22,7 +22,7 @@ export default function Register() {
 
     try {
       setLoading(true);
-      const response = await api.post("/users/register", { username, email, password });
+      await api.post("/users/register", { username, email, password });
 
       setSuccess("Registration successful. Please sign in.");
       setTimeout(() => navigate("/login"), 800);

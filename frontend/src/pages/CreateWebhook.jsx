@@ -22,7 +22,7 @@ export default function CreateWebhook() {
 
     try {
       setCreating(true);
-      const response = await api.post("/webhooks", { name, url, method });
+      await api.post("/webhooks", { name, url, method });
       setMessage("Webhook created successfully");
       setName("");
       setUrl("");
