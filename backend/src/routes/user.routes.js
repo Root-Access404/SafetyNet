@@ -8,8 +8,6 @@ router.post("/register", registerUser);
 
 router.post("/login", loginUser);
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
 router.post("/google-login", googleLogin);
 
 router.get("/profile",authMiddleware,(req,res)=>{

@@ -45,7 +45,5 @@ const webhookSchema = new mongoose.Schema(
 
 
 const Webhook = mongoose.model("Webhook", webhookSchema);
-console.log("Webhook Model:", Webhook);
-
 
 export default Webhook;
