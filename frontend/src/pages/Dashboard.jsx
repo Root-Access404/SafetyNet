@@ -1,128 +1,296 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import api from "../services/api";
+import Button from "../components/ui/Button";
+import Badge from "../components/ui/Badge";
+import "./Dashboard.css";
 
 function Dashboard() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
+  const [events, setEvents] = useState([]);
+  const [webhooks, setWebhooks] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [webhooksLoading, setWebhooksLoading] = useState(true);
+
+  const [error, setError] = useState("");
+  const [webhookError, setWebhookError] = useState("");
+
+  const [deletingId, setDeletingId] = useState(null);
+  const [retryingId, setRetryingId] = useState(null);
+
+  useEffect(() => {
+    let ignore = false;
+
+    const loadDashboard = async () => {
+      try {
+        const [eventsResponse, webhooksResponse] = await Promise.all([
+          api.get("/events"),
+          api.get("/webhooks"),
+        ]);
+
+        if (!ignore) {
+          setEvents(eventsResponse.data.events || []);
+          setWebhooks(webhooksResponse.data.webhooks || []);
+        }
+      } catch (error) {
+        console.error("DASHBOARD ERROR:", error);
+
+        if (!ignore) {
+          setError(
+            error.response?.data?.message ||
+              "Failed to load dashboard data"
+          );
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+          setWebhooksLoading(false);
+        }
+      }
+    };
+
+    loadDashboard();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const handleDeleteWebhook = async (webhookId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this webhook?"
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingId(webhookId);
+      setWebhookError("");
+
+      await api.delete(`/webhooks/${webhookId}`);
+
+      setWebhooks((previousWebhooks) =>
+        previousWebhooks.filter(
+          (webhook) => webhook._id !== webhookId
+        )
+      );
+    } catch (error) {
+      console.error("DELETE WEBHOOK ERROR:", error);
+
+      setWebhookError(
+        error.response?.data?.message ||
+          "Failed to delete webhook"
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleRetry = async (eventId) => {
+    try {
+      setRetryingId(eventId);
+      setError("");
+
+      await api.post(`/events/${eventId}/retry`);
+
+      const response = await api.get("/events");
+
+      setEvents(response.data.events || []);
+    } catch (error) {
+      console.error("RETRY EVENT ERROR:", error);
+
+      setError(
+        error.response?.data?.message ||
+          "Failed to retry event"
+      );
+    } finally {
+      setRetryingId(null);
+    }
   };
 
   return (
-    <div className="relative min-h-screen bg-slate-950 text-slate-100 antialiased">
+    <main className="dashboard">
+      <header className="flex items-center justify-between py-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">SafetyNet Dashboard</h1>
+          <p className="text-sm text-gray-600">Logged in as: {user?.email}</p>
+        </div>
 
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
-
-      <header className="relative z-10 border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          
-         
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white shadow-md shadow-indigo-500/20">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </svg>
-            </div>
-            <span className="font-bold text-lg tracking-tight text-white">
-              Safety<span className="text-indigo-400">Net</span>
-            </span>
-          </div>
-
-          
-          <div className="flex items-center gap-4">
-            {user && (
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-medium text-slate-200">{user.email}</span>
-              </div>
-            )}
-
-            <button
-              onClick={handleLogout}
-              className="bg-slate-900 hover:bg-slate-800 border border-slate-700/60 text-slate-200 hover:text-white px-4 py-2 rounded-lg text-xs font-medium transition duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              Sign out
-            </button>
-          </div>
+        <div className="flex items-center gap-3">
+          <Button onClick={() => navigate("/webhooks/create")}>Create Webhook</Button>
+          <button
+            onClick={logout}
+            className="text-sm text-gray-600 hover:text-gray-800"
+          >
+            Sign out
+          </button>
         </div>
       </header>
 
-    
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        
-      
-        <div className="mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Dashboard Overview
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Monitor and control your active webhooks and endpoints.
-          </p>
+      <section className="webhooks-section">
+        <h2>Webhooks</h2>
+
+        {webhookError && <p className="error">{webhookError}</p>}
+
+        {webhooksLoading && <p>Loading webhooks...</p>}
+
+        {!webhooksLoading && webhooks.length === 0 && (
+          <p className="empty-state">No webhooks found.</p>
+        )}
+
+        {!webhooksLoading &&
+          webhooks.map((webhook) => (
+            <article className="webhook-card" key={webhook._id}>
+              <p>
+                <strong>Name:</strong>{" "}
+                {webhook.name}
+              </p>
+
+              <p>
+                <strong>URL:</strong>{" "}
+                {webhook.url}
+              </p>
+
+              <p>
+                <strong>Method:</strong>{" "}
+                {webhook.method}
+              </p>
+
+              <p>
+                <strong>Status:</strong>{" "}
+                <Badge variant={webhook.isActive ? "success" : "danger"} className="ml-2">
+                  {webhook.isActive ? "Active" : "Inactive"}
+                </Badge>
+              </p>
+
+              <div className="card-actions flex gap-2 mt-2">
+                 <button
+                   onClick={() => navigate(`/webhooks/${webhook._id}`)}
+                   className="px-3 py-1 rounded bg-gray-100 hover:bg-gray-200 text-sm"
+                 >
+                   Details
+                 </button>
+
+                 <button
+                   onClick={() => navigate(`/webhooks/${webhook._id}/edit`)}
+                   className="px-3 py-1 rounded bg-gray-100 hover:bg-gray-200 text-sm"
+                 >
+                   Edit
+                 </button>
+
+                 <Button
+                   onClick={() => handleDeleteWebhook(webhook._id)}
+                   disabled={deletingId === webhook._id}
+                   className="bg-red-600 hover:bg-red-700"
+                 >
+                   {deletingId === webhook._id ? "Deleting..." : "Delete"}
+                 </Button>
+              </div>
+            </article>
+          ))}
+      </section>
+
+      <section>
+        <h2>Overview</h2>
+
+        <div className="overview">
+          <article className="stat-card">
+            <h3>Total Events</h3>
+            <p>{events.length}</p>
+          </article>
+
+          <article className="stat-card">
+            <h3>Successful Events</h3>
+            <p>{events.filter((event) => event.status === "SUCCESS").length}</p>
+          </article>
+
+          <article className="stat-card">
+            <h3>Pending Events</h3>
+            <p>{events.filter((event) => event.status === "PENDING").length}</p>
+          </article>
+
+          <article className="stat-card">
+            <h3>Failed Events</h3>
+            <p>{events.filter((event) => event.status === "FAILED").length}</p>
+          </article>
+
+          <article className="stat-card">
+            <h3>DLQ Events</h3>
+            <p>{events.filter((event) => event.status === "DLQ").length}</p>
+          </article>
         </div>
+      </section>
 
-      
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 shadow-lg ring-1 ring-white/5">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Active Webhooks
-            </span>
-            <div className="mt-2 text-2xl font-bold text-white">0</div>
-          </div>
+      <section className="events-section">
+        <h2>Events</h2>
 
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 shadow-lg ring-1 ring-white/5">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Events Processed
-            </span>
-            <div className="mt-2 text-2xl font-bold text-white">0</div>
-          </div>
+        {loading && <p>Loading events...</p>}
 
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 shadow-lg ring-1 ring-white/5">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              System Health
-            </span>
-            <div className="mt-2 flex items-center gap-2">
-              <span className="text-sm font-semibold text-emerald-400">
-                100% Operational
+        {error && <p className="error">{error}</p>}
+
+        {!loading && events.length === 0 && (
+          <p className="empty-state">No events found.</p>
+        )}
+
+        {!loading &&
+          events.map((event) => (
+            <article className="event-card" key={event._id}>
+
+            <p>
+              <strong>Webhook:</strong>{" "}
+              {event.webhook?.name || "Unknown"}
+            </p>
+
+            <p>
+              <strong>Status:</strong>{" "}
+              <span className={`event-status status-${event.status.toLowerCase()}`}>
+                {event.status}
               </span>
-            </div>
-          </div>
-        </div>
+            </p>
 
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl shadow-xl ring-1 ring-white/5 p-8 text-center min-h-[300px] flex flex-col items-center justify-center">
-          <div className="w-12 h-12 rounded-xl bg-indigo-950/60 border border-indigo-800/50 flex items-center justify-center text-indigo-400 mb-4">
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              />
-            </svg>
-          </div>
-          <h3 className="text-lg font-semibold text-white">
-            No active webhooks configured
-          </h3>
-          <p className="mt-1 text-sm text-slate-400 max-w-sm">
-            Get started by setting up your first webhook endpoint to start capturing events securely.
-          </p>
-        </div>
+            <p>
+              <strong>Attempts:</strong>{" "}
+              {event.attempts}
+            </p>
 
-      </main>
-    </div>
+            <p>
+              <strong>Error:</strong>{" "}
+              {event.lastError || "None"}
+            </p>
+
+            <p>
+              <strong>Created:</strong>{" "}
+              {new Date(
+                event.createdAt
+              ).toLocaleString()}
+            </p>
+
+            {(event.status === "FAILED" ||
+              event.status === "DLQ") && (
+              <button
+                className="retry-btn"
+                onClick={() =>
+                  handleRetry(event._id)
+                }
+                disabled={
+                  retryingId === event._id
+                }
+              >
+                {retryingId === event._id
+                  ? "Retrying..."
+                  : "Retry"}
+              </button>
+            )}
+            </article>
+          ))}
+      </section>
+    </main>
   );
 }
 
