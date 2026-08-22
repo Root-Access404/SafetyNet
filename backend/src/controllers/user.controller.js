@@ -113,10 +113,6 @@ const googleLogin = async (req, res) => {
   try {
     const { idToken } = req.body;
 
-    console.log("Google Login Started");
-    console.log("Token received:", !!idToken);
-
-    
     if (!idToken) {
       return res.status(400).json({
         success: false,
@@ -127,14 +123,10 @@ const googleLogin = async (req, res) => {
 
     const googleUser = await verifyGoogleToken(idToken);
 
-    console.log("Google User:", googleUser);
-
-   
     const user = await User.findOne({
       googleId: googleUser.sub,
     });
 
-  
     if (!user) {
       const newUser = await User.create({
         username: googleUser.name,
@@ -142,9 +134,6 @@ const googleLogin = async (req, res) => {
         googleId: googleUser.sub,
       });
 
-      console.log("New Google User Created");
-
-    
       const token = jwt.sign(
         {
           id: newUser._id,
