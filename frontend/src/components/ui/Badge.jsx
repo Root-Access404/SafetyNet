@@ -1,4 +1,3 @@
-import React from "react";
 
 export default function Badge({ children, variant = "default", className = "" }) {
   const base = "inline-flex items-center px-2 py-1 rounded-full text-sm font-medium";

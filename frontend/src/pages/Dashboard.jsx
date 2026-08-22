@@ -5,7 +5,6 @@ import api from "../services/api";
 import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
 import Card from "../components/ui/Card";
-import Spinner from "../components/ui/Spinner";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import "./Dashboard.css";
 
