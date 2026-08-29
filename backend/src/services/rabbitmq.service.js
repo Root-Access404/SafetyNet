@@ -22,10 +22,10 @@ const connectRabbitMQ = async (opts = {}) => {
         durable: true,
       });
 
-      // Minimal informational log
+     
       console.info("RabbitMQ connected");
 
-      // Handle connection close
+     
       connection.on("close", () => {
         console.error("RabbitMQ connection closed");
         channel = null;
@@ -47,7 +47,6 @@ const connectRabbitMQ = async (opts = {}) => {
         throw error;
       }
 
-      // Exponential backoff
       const backoff = Math.min(1000 * 2 ** attempt, 30000);
       await wait(backoff);
     }
@@ -73,7 +72,7 @@ const sendToQueue = async (eventId, webhookId) => {
       }
     );
 
-    // keep informational log minimal
+  
     console.info(`Event ${eventId} queued`);
   } catch (error) {
     console.error("Queue Error:", error && error.message);

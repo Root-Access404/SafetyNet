@@ -13,7 +13,7 @@ const createWebhook = async (req, res) => {
       });
     }
 
-    // Validate URL
+  
     try {
       new URL(url);
     } catch (err) {
@@ -91,7 +91,6 @@ const getWebhookById = async (req, res) => {
 
 const updateWebhook = async (req, res) => {
   try {
-    // Validate URL if provided
     if (req.body.url) {
       try {
         new URL(req.body.url);

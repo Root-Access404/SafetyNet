@@ -1,8 +1,9 @@
-
-export default function Card({ children, className = "" }) {
+export default function Card({ children, className = "", as: Component = "div" }) {
   return (
-    <div className={`bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4 shadow-sm ${className}`}>
+    <Component
+      className={`rounded-[28px] border border-[#e5e5ea] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.04)] ${className}`}
+    >
       {children}
-    </div>
+    </Component>
   );
 }

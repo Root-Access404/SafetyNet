@@ -6,12 +6,32 @@ import cors from "cors";
 
 const app = express();
 
+const parseAllowedOrigins = () => {
+  const configured = process.env.CLIENT_URL || "http://localhost:5173";
+  return configured
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+};
 
-const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+const allowedOrigins = parseAllowedOrigins();
 
 app.use(
   cors({
-    origin: clientUrl,
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      if (allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
   })
 );
 

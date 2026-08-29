@@ -1,10 +1,10 @@
-
-export default function Input({ label, className = "", ...props }) {
+export default function Input({ label, id, className = "", ...props }) {
   return (
-    <label className="block text-left text-sm">
-      {label && <span className="text-sm text-gray-700 mb-1 block">{label}</span>}
+    <label htmlFor={id} className="block text-left text-sm text-[#3a3a3c]">
+      {label && <span className="mb-2 block font-medium text-[#1d1d1f]">{label}</span>}
       <input
-        className={`w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-200 ${className}`}
+        id={id}
+        className={`w-full rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7] px-3.5 py-3 text-[15px] text-[#1d1d1f] placeholder:text-[#8e8e93] transition duration-200 focus:border-[#0a84ff] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#dfeeff] ${className}`}
         {...props}
       />
     </label>

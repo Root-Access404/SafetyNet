@@ -18,14 +18,16 @@ const eventSchema = new mongoose.Schema(
 
 
     status: {
-      type: String,
-      enum: [
-        "PENDING",
-        "SUCCESS",
-        "FAILED",
-      ],
-      default: "PENDING",
-    },
+  type: String,
+  enum: [
+    "PENDING",
+    "PROCESSING",
+    "SUCCESS",
+    "FAILED",
+    "DLQ",
+  ],
+  default: "PENDING",
+},
 
 
     attempts: {
